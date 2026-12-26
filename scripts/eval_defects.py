@@ -25,7 +25,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from pixie import awake, defects  # noqa: E402
 from pixie.data import camera, load_mesh, samples, target_mesh  # noqa: E402
-from pixie.metrics import auroc, average_precision  # noqa: E402
+from pixie.metrics import auroc, average_precision, bootstrap_ci  # noqa: E402
 from pixie.parts import missing, parts as split_parts  # noqa: E402
 from pixie.render import Rasterizer  # noqa: E402
 
@@ -48,12 +48,18 @@ def summary(name: str, img_rows: list[dict], scenes: dict) -> None:
     print(f"\n{name}")
     print(f"  image AUROC  all {auroc(s, y):.3f}   no clutter {auroc(s[~clutter], y[~clutter]):.3f}   "
           f"clutter {auroc(s[clutter], y[clutter]):.3f}   (n {len(s)}, no pose {np.isnan(s).sum()})")
+    ci = bootstrap_ci(lambda i: auroc(s[i], y[i]), [f"{r['model']}/{r['scene']}" for r in img_rows], y)
+    print(f"    95 % interval, resampling scenes: {ci[0]:.3f}-{ci[1]:.3f}")
+    # the line above leaves images without a pose out; here they are flagged as defective instead
+    print(f"    images without a pose flagged as defective: {auroc(np.nan_to_num(s, nan=1.0), y):.3f}")
     for k in KINDS:
         sel = np.array([r["kind"] == k for r in img_rows])
         print(f"    {k:30s} median score {np.nanmedian(s[sel]):.3f}")
     ss = np.array([v["score"] for v in scenes.values()])
     sy = np.array([bad(v["kind"]) for v in scenes.values()])
     print(f"  scene AUROC  {auroc(ss, sy):.3f}  ({sy.sum()} defective / {(~sy).sum()} correct scenes)")
+    ci = bootstrap_ci(lambda i: auroc(ss[i], sy[i]), np.arange(len(ss)), sy)
+    print(f"    95 % interval, resampling scenes: {ci[0]:.3f}-{ci[1]:.3f}")
     ps = np.concatenate([v["parts"] for v in scenes.values() if bad(v["kind"])])
     py = np.concatenate([v["missing"] for v in scenes.values() if bad(v["kind"])])
     ips = np.concatenate([r["parts"] for r in img_rows if bad(r["kind"])])

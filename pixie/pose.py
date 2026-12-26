@@ -39,7 +39,7 @@ def _warp(image_bgr: np.ndarray, ox: float, oy: float, s: float, size: tuple[int
     src = cv2.GaussianBlur(image_bgr, (0, 0), max(0.5 / s - 0.5, 0.01)) if s < 1 else image_bgr
     A = np.array([[s, 0, -s * ox + 0.5 * s - 0.5], [0, s, -s * oy + 0.5 * s - 0.5]])
     out = cv2.warpAffine(src, A, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    return Crop(cv2.cvtColor(out, cv2.COLOR_BGR2RGB), np.array([ox + 0.5 - 0.5 / s, oy + 0.5 - 0.5 / s]), s)
+    return Crop(cv2.cvtColor(out, cv2.COLOR_BGR2RGB), np.array([ox - 0.5 + 0.5 / s, oy - 0.5 + 0.5 / s]), s)
 
 
 def crop(image_bgr: np.ndarray, box: tuple[float, float, float, float]) -> Crop:
@@ -72,9 +72,12 @@ def _rot_angle(A: np.ndarray, B: np.ndarray) -> float:
 
 class Estimator:
     def __init__(self, extractor, matcher, refs: list[Reference], K: np.ndarray, dist: np.ndarray,
-                 center: np.ndarray, device):
+                 center: np.ndarray, device, seed: int | None = None):
         self.extractor, self.matcher, self.refs = extractor, matcher, refs
         self.K, self.dist, self.center, self.device = K, dist, center, device
+        # OpenCV's RANSAC always draws from the same fixed seed. Shuffling the matches changes which
+        # samples it draws, which is what a repeat run needs; None keeps the original order.
+        self.rng = None if seed is None else np.random.default_rng(seed)
 
     @torch.inference_mode()
     def match_all(self, c: Crop):
@@ -89,6 +92,8 @@ class Estimator:
     def _pnp(self, c: Crop, qkp: np.ndarray, m: np.ndarray, ref: Reference):
         if len(m) < 6:
             return None
+        if self.rng is not None:
+            m = self.rng.permutation(m)
         uv = c.to_full(qkp[m[:, 0]]).astype(np.float64)
         uv = cv2.undistortPoints(uv[:, None], self.K, self.dist, P=self.K)[:, 0]
         xyz = ref.xyz[torch.as_tensor(m[:, 1])].cpu().numpy().astype(np.float64)

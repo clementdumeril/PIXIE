@@ -10,6 +10,13 @@ replaces the paper's given 2D detection with a localisation from the ArUco board
 model at the estimated pose and test, part by part, whether the photo has a matching edge. Ground-truth poses are
 never read at inference.
 
+## Not re-run yet
+
+All pose and check numbers on this page come from code with a coordinate bug, fixed since: `Crop.to_full` in
+[`pixie/pose.py`](../pixie/pose.py) had the wrong sign on its half-pixel term, which moved every 2D point given to
+PnP by `1/s - 1` photo pixels along x and y (`s` = crop pixels per photo pixel; about 1 px at `s` = 0.5). It was found
+with a synthetic coordinate test, not by tuning on the dataset. The effect on these results has not been measured.
+
 ## Pose
 
 695 images, one run (no spread across seeds or reference sets), RTX 4060. ADD = mean distance of model points (cm).
@@ -43,6 +50,21 @@ Extra bricks have no part-level label, so the part AUROC only measures missing p
 
 *Left: photo. Right: CAD edges at the estimated pose; green = confirmed by the photo, red = not. The red bricks are
 absent from the real assembly.*
+
+### How sure is the scene AUROC?
+
+From the committed per-scene scores ([`scripts/scene_stats.py`](../scripts/scene_stats.py)); intervals are 95 %
+bootstrap percentiles over scenes, with the number of defective and correct scenes held fixed.
+
+| Scenes | defective / correct | AUROC | 95 % interval |
+| :-- | --: | --: | --: |
+| All | 25 / 23 | 0.920 | 0.798-1.000 |
+| No clutter | 14 / 12 | 1.000 | not informative: the classes do not overlap |
+| Clutter | 11 / 11 | 0.826 | 0.554-1.000 |
+
+Per model it is 1.000, 0.800, 1.000 and 0.861 (models 1 to 4); leaving one model out gives 0.885 to 0.957. The
+intervals treat scenes as independent although they share 4 models, so they are on the narrow side. AUROC needs no
+threshold: no decision threshold was fixed in advance, so no detection rate is claimed.
 
 ## Pose per scenario and the scene scores
 

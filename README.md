@@ -5,7 +5,9 @@
 A from-scratch reimplementation of PIXIE (Carl Zeiss AG): the zero-shot 6D pose of a LEGO assembly from an RGB photo and its CAD model, with no training on the object (SuperPoint + LightGlue matching against renders of the CAD model, then PnP).
 
 - Pose: 0.32 cm median ADD on the 695 photos of the public PIXIE dataset, without a given bounding box, against 0.36 cm in the paper, which assumes the 2D detection is given.
-- Assembly check, added here: it flags misassembled scenes at 0.92 AUROC on 48 real scenes when all views of a scene are pooled (0.85 from a single photo). It was tuned only on synthetic defects.
+- Assembly check, added here: it flags misassembled scenes at 0.92 AUROC on 48 real scenes when all views of a scene are pooled (95 % interval 0.80-1.00; 0.85 from a single photo). It was tuned only on synthetic defects.
+
+These numbers predate a fix to the crop coordinates (about one photo pixel) and have not been re-run yet: see [Results](docs/RESULTS.md#not-re-run-yet).
 
 [Paper (arXiv 2607.16015)](https://arxiv.org/abs/2607.16015) · [Dataset](https://github.com/ZEISS/PIXIE-dataset) · [Detailed results](docs/RESULTS.md) · [Method and settings](docs/method.md)
 
@@ -33,14 +35,16 @@ python scripts/report.py out/board_both.csv                                     
 python scripts/tune_defects.py <dataset>/dataset out/tune --n 120 --seed 0        # synthetic defects -> out/tune/defect_params.json
 python scripts/eval_defects.py <dataset>/dataset out/board_both.csv out/tune/defect_params.json out/defects_board   # scene, image, part AUROC
 python scripts/make_fig_scene_scores.py                                           # docs/scene_scores.svg, no dataset or GPU needed
+python scripts/scene_stats.py                                                     # interval and per-model scene AUROC, no dataset or GPU needed
+python -m pytest tests                                                            # CPU tests on synthetic data (pip install pytest)
 ```
 
 ## Limitations
 
 - 4 LEGO models. Studs make matching and edge checks easier than smooth industrial parts would.
-- Clutter is the weak spot of both the pose (75 % < 1 cm with defects + clutter) and the check (image AUROC 0.76).
+- Clutter is the weak spot of both the pose (75 % < 1 cm with defects + clutter) and the check (image AUROC 0.76; scene AUROC 0.83 with clutter, on 22 scenes).
 - Finding the object relies on this dataset's ArUco board; another setup needs another detector.
-- About 20 s per image on an RTX 4060, against 3.6 s on an RTX 4090 in the paper. One run, no spread across seeds.
+- About 20 s per image on an RTX 4060, against 3.6 s on an RTX 4090 in the paper. One run so far; `run_eval.py --seed N` makes repeat runs, and `report.py` on several CSVs prints their spread.
 
 ## Citation, credits and license
 

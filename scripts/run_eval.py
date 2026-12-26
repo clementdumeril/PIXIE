@@ -6,7 +6,7 @@ with the normal-map references, then crop around the target projected with that 
 at inference; it is kept only to reproduce the first runs.
 
 Usage: python scripts/run_eval.py <dataset_dir> <weights.pth> <out.csv>
-           [--models model1 ...] [--per-scene N] [--modes normal depth] [--box board|oracle]
+           [--models model1 ...] [--per-scene N] [--modes normal depth] [--box board|oracle] [--seed N]
 """
 
 from __future__ import annotations
@@ -63,6 +63,8 @@ def main() -> None:
     ap.add_argument("--per-scene", type=int, default=0, help="images per scene, 0 = all")
     ap.add_argument("--modes", nargs="+", default=["normal"])
     ap.add_argument("--box", choices=["board", "oracle"], default="board")
+    ap.add_argument("--seed", type=int, default=None,
+                    help="repeat run: shuffle the matches given to RANSAC (default: original order)")
     a = ap.parse_args()
     awake.keep_awake()
 
@@ -89,9 +91,9 @@ def main() -> None:
             center, _, _ = references.reference_camera(mesh)
             radius = float(np.linalg.norm(mesh.vertices - center, axis=1).max())
             marker_m = marker_size(a.root, model)
-            est = pose.Estimator(extractor, matcher, refs, cam.K, cam.dist, center, dev)
+            est = pose.Estimator(extractor, matcher, refs, cam.K, cam.dist, center, dev, a.seed)
             coarse = pose.Estimator(coarse_extractor, matcher, [r for r in refs if r.mode == "normal"],
-                                    cam.K, cam.dist, center, dev)
+                                    cam.K, cam.dist, center, dev, a.seed)
             pts = mesh.vertices
             ss = samples(a.root, model)
             if a.per_scene:

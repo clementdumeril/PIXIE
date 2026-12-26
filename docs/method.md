@@ -26,7 +26,7 @@ The paper assumes the 2D detection is given. Here it comes from the scene, with 
 
 ## Tuning, on synthetic data only
 
-[`scripts/tune_defects.py`](../scripts/tune_defects.py) makes defects on the target model itself (bricks removed, added or moved on the LEGO grid), renders them as crude photos ([`pixie/synth.py`](../pixie/synth.py): flat brick colours, shading, paper background with loose bricks, blur, noise, JPEG) at a perturbed pose (about 3 px error, like the real estimator), and grid-searches 4 parameters on 480 views (120 per model). The result, `tol_px=2, norm_q=50, min_edge=20, region_mm=0`, was frozen before any real image was checked. On these synthetic defects the same parameters give part AUROC 0.94 and image AUROC 0.83.
+[`scripts/tune_defects.py`](../scripts/tune_defects.py) makes defects on the target model itself (bricks removed, added or moved on the LEGO grid), renders them as crude photos ([`pixie/synth.py`](../pixie/synth.py): flat brick colours, shading, paper background with loose bricks, blur, noise, JPEG) at a perturbed pose (about 3 px error, like the real estimator), and grid-searches 4 parameters on 480 views (120 per model). The result, `tol_px=2, norm_q=50, min_edge=20, region_mm=0`, was frozen before any real image was checked. On these synthetic defects the same parameters give part AUROC 0.94 and image AUROC 0.83. These are the best of 72 settings, scored on the views that selected them, so they are slightly optimistic.
 
 ## Protocol
 
@@ -37,6 +37,14 @@ The dataset is test-only.
 - No training or tuning on the dataset. The pose configuration (normal + depth references, matcher, RANSAC settings, coarse stage) was fixed before the full runs; a 12-image and a 24-image run served only to check that the code ran, and nothing was changed after them.
 - External pretrained weights: SuperPoint and LightGlue/MINIMA, trained on other data; nothing is trained here.
 - Defect labels (`missing()` in [`pixie/parts.py`](../pixie/parts.py), inspected with [`scripts/defect_labels.py`](../scripts/defect_labels.py)): the target parts with no identical part (same vertices) in the scene's as-built mesh. Extra bricks have no part-level label, so the part AUROC only measures missing parts.
+
+## Uncertainty
+
+Photos of one scene show the same assembly and are not independent, so the 95 % intervals printed by
+[`scripts/report.py`](../scripts/report.py) and [`scripts/eval_defects.py`](../scripts/eval_defects.py) resample whole
+scenes (`bootstrap_ci` in [`pixie/metrics.py`](../pixie/metrics.py)). OpenCV's RANSAC always uses the same internal
+seed; `run_eval.py --seed N` shuffles the matches it receives to get a real repeat run. Images without a pose count as
+failures in the pose metrics. The image AUROC leaves them out, and is also printed with them flagged as defective.
 
 ## Code layout
 
